@@ -11,4 +11,3 @@ def new_mult(a, b):
 
 print(new_mult(1.111,2.111))
 
-print(dir(funcs3.my_mult))
