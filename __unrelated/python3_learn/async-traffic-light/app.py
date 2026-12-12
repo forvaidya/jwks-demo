@@ -8,7 +8,7 @@ import traffic_light
 
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI):
-    traffic_light.start_cycle()
+    traffic_light.start()
     yield
     await traffic_light.stop_all()
 
@@ -40,28 +40,33 @@ PAGE = """<!doctype html>
 <title>Async traffic light</title>
 <style>
   body { background: #111; color: #eee; font-family: sans-serif; text-align: center; }
-  #light { width: 160px; height: 160px; border-radius: 50%; margin: 40px auto; background: #333; }
-  #light.GREEN { background: #2e2; box-shadow: 0 0 60px #2e2; }
-  #light.RED { background: #e22; box-shadow: 0 0 60px #e22; }
+  #panel { display: inline-flex; gap: 24px; padding: 24px; margin: 40px auto; background: #888; border-radius: 12px; }
+  .box { width: 140px; height: 140px; border-radius: 8px; background: #fff; }  /* inactive = white */
+  #RED.on { background: #e22; }
+  #GREEN.on { background: #2e2; }
   button { font-size: 18px; padding: 8px 20px; }
   pre { font-size: 16px; }
 </style>
-<div id="light"></div>
-<button onclick="fetch('/toggle', {method: 'POST'})">Toggle cycle / solid green</button>
+<div id="panel"><div class="box" id="RED"></div><div class="box on" id="GREEN"></div></div>
+<br>
+<button onclick="fetch('/toggle', {method: 'POST'})">Toggle RED / GREEN</button>
 <p>Current task: <b id="current"></b></p>
 <p>Last killed: <b id="killed"></b></p>
 <p>Live tasks:</p>
 <pre id="tasks"></pre>
 <p>Killed task ids:</p>
 <pre id="killedlist"></pre>
+<p>State transition log (newest first):</p>
+<pre id="events"></pre>
 <script>
   setInterval(async () => {
     const s = await (await fetch('/state')).json();
-    document.getElementById('light').className = s.color || '';
+    for (const c of ['RED', 'GREEN']) document.getElementById(c).classList.toggle('on', s.color === c && s.lit);
     document.getElementById('current').textContent = s.current || '-';
     document.getElementById('killed').textContent = s.killed.at(-1) || '-';
     document.getElementById('tasks').textContent = s.tasks.join('\\n');
     document.getElementById('killedlist').textContent = s.killed.join('\\n');
+    document.getElementById('events').textContent = s.events.join('\\n');
   }, 100);
 </script>
 """
