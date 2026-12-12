@@ -8,7 +8,12 @@ thread_data = threading.local()
 def add_worker(job_id: str, a: int, b: int, out_queue: queue.Queue) -> None:
     thread_data.job_id = job_id
     thread_data.total = a + b
-    print(threading.current_thread().name, "thread_data:", thread_data.job_id, thread_data.total)
+    print(
+        threading.current_thread().name,
+        "thread_data:",
+        thread_data.job_id,
+        thread_data.total,
+    )
     # thread_data dies with the thread, so the result still goes back via the queue
     out_queue.put((thread_data.job_id, thread_data.total))
 
