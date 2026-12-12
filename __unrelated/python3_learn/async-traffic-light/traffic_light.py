@@ -2,6 +2,8 @@ import asyncio
 import itertools
 import time
 from collections import deque
+from collections.abc import Coroutine
+from typing import Any
 
 BLINK = 0.5  # seconds between flashes
 ids = itertools.count(1)  # only used to number tasks, so you can see new ones get created
@@ -10,10 +12,10 @@ current: str | None = None  # id of the lamp task that is on right now, e.g. "la
 lit = True  # blink phase of the current lamp: colored (True) or white (False)
 killed: list[str] = []  # every task id that was cancelled, oldest first
 events: deque[str] = deque(maxlen=50)  # state transition log for the UI, newest first
-running: set[asyncio.Task] = set()  # strong refs: the loop only holds weak ones, so a task could be GC'd
+running: set[asyncio.Task[None]] = set()  # strong refs: the loop only holds weak ones, so a task could be GC'd
 
 
-def spawn(coro, name: str) -> asyncio.Task:
+def spawn(coro: Coroutine[Any, Any, None], name: str) -> asyncio.Task[None]:
     task = asyncio.create_task(coro, name=name)
     running.add(task)
     task.add_done_callback(running.discard)
@@ -26,16 +28,14 @@ def log(event: str, name: str) -> None:
     events.appendleft(line)
 
 
-def live(prefix: str) -> list[asyncio.Task]:
+def live(prefix: str) -> list[asyncio.Task[Any]]:
     # Find our tasks by name prefix. all_tasks() skips finished ones.
     return [t for t in asyncio.all_tasks() if t.get_name().startswith(prefix)]
 
 
-async def lamp() -> None:
+async def lamp(name: str) -> None:
     # Daemon: one task = one color. It flashes forever until the button cancels it.
     global lit
-    name = asyncio.current_task().get_name()
-    log("created", name)
     try:
         while True:
             await asyncio.sleep(BLINK)  # cancel() raises CancelledError here
@@ -50,7 +50,8 @@ def new_lamp(color: str) -> None:
     global current, lit
     current = f"lamp:{color}:{next(ids)}"  # set at creation, so it's right even before the task first runs
     lit = True
-    spawn(lamp(), current)
+    _ = spawn(lamp(current), current)
+    log("created", current)
 
 
 async def stop(prefix: str) -> None:
@@ -61,6 +62,7 @@ async def stop(prefix: str) -> None:
 
 
 def color() -> str:
+    assert current, "start() must run first"
     return current.split(":")[1]
 
 
@@ -72,7 +74,7 @@ async def stop_all() -> None:
     await stop("lamp:")
 
 
-def state() -> dict:
+def state() -> dict[str, object]:
     return {
         "color": color(),
         "lit": lit,
@@ -83,7 +85,7 @@ def state() -> dict:
     }
 
 
-async def toggle() -> dict:
+async def toggle() -> dict[str, object]:
     # The only way the color changes: kill the old lamp task, create a new one for the other color.
     other = "RED" if color() == "GREEN" else "GREEN"
     await stop("lamp:")

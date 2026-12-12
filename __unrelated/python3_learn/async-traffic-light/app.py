@@ -17,12 +17,12 @@ app = FastAPI(lifespan=lifespan)
 
 
 @app.get("/state")
-async def get_state() -> dict:
+async def get_state() -> dict[str, object]:
     return traffic_light.state()
 
 
 @app.post("/toggle")
-async def toggle() -> dict:
+async def toggle() -> dict[str, object]:
     return await traffic_light.toggle()
 
 
