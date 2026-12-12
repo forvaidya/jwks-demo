@@ -12,7 +12,8 @@ current: str | None = None  # id of the lamp task that is on right now, e.g. "la
 lit = True  # blink phase of the current lamp: colored (True) or white (False)
 killed: list[str] = []  # every task id that was cancelled, oldest first
 events: deque[str] = deque(maxlen=50)  # state transition log for the UI, newest first
-running: set[asyncio.Task[None]] = set()  # strong refs: the loop only holds weak ones, so a task could be GC'd
+# Strong refs: the loop only holds weak ones, so a task could be GC'd.
+running: set[asyncio.Task[None]] = set()
 
 
 def spawn(coro: Coroutine[Any, Any, None], name: str) -> asyncio.Task[None]:
