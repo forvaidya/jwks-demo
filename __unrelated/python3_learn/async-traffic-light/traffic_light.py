@@ -2,18 +2,19 @@ import asyncio
 import itertools
 import time
 from collections import deque
-from collections.abc import Coroutine
+from collections.abc import AsyncGenerator, Coroutine
 from typing import Any
 
-BLINK = 0.5  # seconds between flashes
 ids = itertools.count(1)  # only used to number tasks, so you can see new ones get created
+clients = itertools.count(1)  # numbers SSE connections the same way
 # Module globals: they live as long as the server process and are never reset.
 current: str | None = None  # id of the lamp task that is on right now, e.g. "lamp:GREEN:3"
-lit = True  # blink phase of the current lamp: colored (True) or white (False)
 killed: list[str] = []  # every task id that was cancelled, oldest first
 events: deque[str] = deque(maxlen=50)  # state transition log for the UI, newest first
 # Strong refs: the loop only holds weak ones, so a task could be GC'd.
 running: set[asyncio.Task[None]] = set()
+# One queue per open SSE connection: notify() puts each new state in every queue.
+subscribers: set[asyncio.Queue[dict[str, object]]] = set()
 
 
 def spawn(coro: Coroutine[Any, Any, None], name: str) -> asyncio.Task[None]:
@@ -27,6 +28,13 @@ def log(event: str, name: str) -> None:
     line = f"{time.strftime('%H:%M:%S')} {event:<10} {name}"
     print(line)
     events.appendleft(line)
+    notify()
+
+
+def notify() -> None:
+    snapshot = state()
+    for q in subscribers:
+        q.put_nowait(snapshot)  # never blocks: the queue has no size limit
 
 
 def live(prefix: str) -> list[asyncio.Task[Any]]:
@@ -35,12 +43,10 @@ def live(prefix: str) -> list[asyncio.Task[Any]]:
 
 
 async def lamp(name: str) -> None:
-    # Daemon: one task = one color. It flashes forever until the button cancels it.
-    global lit
+    # Daemon: one task = one color being on. It does nothing but wait until the button cancels it.
     try:
-        while True:
-            await asyncio.sleep(BLINK)  # cancel() raises CancelledError here
-            lit = not lit
+        # A future nobody completes, so this waits forever. cancel() raises CancelledError here.
+        await asyncio.Future()
     except asyncio.CancelledError:
         log("cancelled", name)
         killed.append(name)
@@ -48,9 +54,8 @@ async def lamp(name: str) -> None:
 
 
 def new_lamp(color: str) -> None:
-    global current, lit
+    global current
     current = f"lamp:{color}:{next(ids)}"  # set at creation, so it's right even before the task first runs
-    lit = True
     _ = spawn(lamp(current), current)
     log("created", current)
 
@@ -78,12 +83,27 @@ async def stop_all() -> None:
 def state() -> dict[str, object]:
     return {
         "color": color(),
-        "lit": lit,
         "current": current,
-        "killed": killed,
+        "killed": list(killed),  # a copy: each queued snapshot must not change later
         "events": list(events),
         "tasks": sorted(t.get_name() for t in live("lamp:")),
     }
+
+
+async def updates() -> AsyncGenerator[dict[str, object]]:
+    # Async generator: one per open browser tab. It waits on its queue and yields each new state.
+    name = f"sse:{next(clients)}"
+    q: asyncio.Queue[dict[str, object]] = asyncio.Queue()
+    log("connected", name)  # before subscribing, so this tab doesn't get it twice
+    subscribers.add(q)
+    try:
+        yield state()  # current state right away, so the page isn't blank
+        while True:
+            yield await q.get()  # sleeps here until notify() puts something in the queue
+    finally:
+        # Runs when the tab closes: the server cancels or closes this generator.
+        subscribers.discard(q)
+        log("closed", name)
 
 
 async def toggle() -> dict[str, object]:
