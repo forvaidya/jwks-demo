@@ -63,7 +63,7 @@ PAGE = """<!doctype html>
 <div id="panel"><div class="box" id="RED"></div><div class="box on" id="GREEN"></div></div>
 <br>
 <button onclick="fetch('/toggle', {method: 'POST'})">Toggle RED / GREEN</button>
-<p>Current task: <b id="current"></b></p>
+<p>Current task: <b id="current"></b> since <b id="flipped"></b></p>
 <p>Last killed: <b id="killed"></b></p>
 <p>Live tasks:</p>
 <pre id="tasks"></pre>
@@ -77,6 +77,7 @@ PAGE = """<!doctype html>
     const s = JSON.parse(e.data);
     for (const c of ['RED', 'GREEN']) document.getElementById(c).classList.toggle('on', s.color === c);
     document.getElementById('current').textContent = s.current || '-';
+    document.getElementById('flipped').textContent = s.flipped_at;
     document.getElementById('killed').textContent = s.killed.at(-1) || '-';
     document.getElementById('tasks').textContent = s.tasks.join('\\n');
     document.getElementById('killedlist').textContent = s.killed.join('\\n');

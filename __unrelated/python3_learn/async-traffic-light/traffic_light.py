@@ -10,6 +10,7 @@ clients = itertools.count(1)  # numbers SSE connections the same way
 # Module globals: they live as long as the server process and are never reset.
 current: str | None = None  # id of the lamp task that is on right now, e.g. "lamp:GREEN:3"
 killed: list[str] = []  # every task id that was cancelled, oldest first
+flipped_at = ""  # wall-clock time the current lamp task was created
 events: deque[str] = deque(maxlen=50)  # state transition log for the UI, newest first
 # Strong refs: the loop only holds weak ones, so a task could be GC'd.
 running: set[asyncio.Task[None]] = set()
@@ -54,8 +55,9 @@ async def lamp(name: str) -> None:
 
 
 def new_lamp(color: str) -> None:
-    global current
+    global current, flipped_at
     current = f"lamp:{color}:{next(ids)}"  # set at creation, so it's right even before the task first runs
+    flipped_at = time.strftime("%H:%M:%S")
     _ = spawn(lamp(current), current)
     log("created", current)
 
@@ -84,6 +86,7 @@ def state() -> dict[str, object]:
     return {
         "color": color(),
         "current": current,
+        "flipped_at": flipped_at,
         "killed": list(killed),  # a copy: each queued snapshot must not change later
         "events": list(events),
         "tasks": sorted(t.get_name() for t in live("lamp:")),
