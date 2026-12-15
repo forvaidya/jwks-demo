@@ -33,3 +33,4 @@ After a restart, reload the page (the WebSocket does not reconnect by itself).
 - `app.py` — FastAPI app, lifespan (start / stop the lamp task), routes, HTML page
 - `traffic_light.py` — lamp tasks, toggle, SSE / WebSocket queues
 - `three_routines.py` — standalone demo of three concurrent routines
+# more
