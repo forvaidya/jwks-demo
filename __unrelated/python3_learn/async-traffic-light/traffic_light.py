@@ -10,12 +10,15 @@ clients = itertools.count(1)  # numbers SSE connections the same way
 # Module globals: they live as long as the server process and are never reset.
 current: str | None = None  # id of the lamp task that is on right now, e.g. "lamp:GREEN:3"
 killed: list[str] = []  # every task id that was cancelled, oldest first
-flipped_at = ""  # wall-clock time the current lamp task was created
+flipped_at = 0.0  # epoch seconds when the current lamp task was created
 events: deque[str] = deque(maxlen=50)  # state transition log for the UI, newest first
 # Strong refs: the loop only holds weak ones, so a task could be GC'd.
 running: set[asyncio.Task[None]] = set()
 # One queue per open SSE connection: notify() puts each new state in every queue.
 subscribers: set[asyncio.Queue[dict[str, object]]] = set()
+# One queue per open WebSocket: beat() puts each "I am alive" message in every queue.
+listeners: set[asyncio.Queue[dict[str, object]]] = set()
+HEARTBEAT = 10  # seconds between "I am alive" messages from a lamp task
 
 
 def spawn(coro: Coroutine[Any, Any, None], name: str) -> asyncio.Task[None]:
@@ -43,11 +46,20 @@ def live(prefix: str) -> list[asyncio.Task[Any]]:
     return [t for t in asyncio.all_tasks() if t.get_name().startswith(prefix)]
 
 
+def beat(name: str) -> None:
+    msg = {"alive": name, "at": time.time()}
+    print(f"{time.strftime('%H:%M:%S')} {'alive':<10} {name}")
+    for q in listeners:
+        q.put_nowait(msg)
+
+
 async def lamp(name: str) -> None:
-    # Daemon: one task = one color being on. It does nothing but wait until the button cancels it.
+    # Daemon: one task = one color being on. It only says "I am alive" until the button cancels it.
     try:
-        # A future nobody completes, so this waits forever. cancel() raises CancelledError here.
-        await asyncio.Future()
+        while True:
+            # cancel() raises CancelledError here, while the task sleeps.
+            await asyncio.sleep(HEARTBEAT)
+            beat(name)
     except asyncio.CancelledError:
         log("cancelled", name)
         killed.append(name)
@@ -57,7 +69,7 @@ async def lamp(name: str) -> None:
 def new_lamp(color: str) -> None:
     global current, flipped_at
     current = f"lamp:{color}:{next(ids)}"  # set at creation, so it's right even before the task first runs
-    flipped_at = time.strftime("%H:%M:%S")
+    flipped_at = time.time()
     _ = spawn(lamp(current), current)
     log("created", current)
 
@@ -115,3 +127,14 @@ async def toggle() -> dict[str, object]:
     await stop("lamp:")
     new_lamp(other)
     return state()
+
+
+async def heartbeats() -> AsyncGenerator[dict[str, object]]:
+    # Like updates(), but for one WebSocket: yields each "I am alive" message from the lamp task.
+    q: asyncio.Queue[dict[str, object]] = asyncio.Queue()
+    listeners.add(q)
+    try:
+        while True:
+            yield await q.get()
+    finally:
+        listeners.discard(q)

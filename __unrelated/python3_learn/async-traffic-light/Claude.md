@@ -10,7 +10,8 @@
   and every create / cancel MUST show in the server log and in the UI's state transition log.
 - No server loop switching colors: the color changes ONLY when the user presses Toggle.
   Toggle cancels the current lamp task and creates a new one for the other color (task number goes up).
-- Each lamp task is a daemon: it does nothing but wait until it is cancelled (no blinking).
+- Each lamp task is a daemon: every 10 s it says "I am alive" until it is cancelled (no blinking).
+  The heartbeat goes to the page over a WebSocket (`/ws`); state changes still go over SSE.
 - Green by default at start-up.
 - Do not keep the color in a global variable. The color comes from the id of the current lamp task
   (e.g. `lamp:GREEN:3`); live tasks are found with `asyncio.all_tasks()` by task name.
