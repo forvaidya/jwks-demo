@@ -1,5 +1,6 @@
 # __exit__(exc_type, exc, tb) gets the exception raised in the body (or three Nones).
 # Return True: the exception is swallowed. Return False/None: it keeps propagating.
+# https://docs.python.org/3/reference/datamodel.html#object.__exit__
 
 
 from typing import Self
