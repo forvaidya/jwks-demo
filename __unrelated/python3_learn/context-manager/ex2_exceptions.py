@@ -32,9 +32,12 @@ assert r.seen is ZeroDivisionError
 print("still running after swallowed error")
 
 # 3. Error, not swallowed: __exit__ still runs, then the error reaches the caller.
+caught = False
 try:
     with Report(swallow=False) as r:
         raise KeyError("missing")
 except KeyError:
+    caught = True
     print("caller caught KeyError")
 assert r.seen is KeyError
+assert caught  # fails if swallow=True: the error never reaches the caller
