@@ -27,7 +27,7 @@ assert r.seen is None
 
 # 2. Error, swallowed: the code after the `with` keeps running.
 with Report(swallow=True) as r:
-    1 / 0
+    _ = 1 / 0  # deliberate ZeroDivisionError
 assert r.seen is ZeroDivisionError
 print("still running after swallowed error")
 

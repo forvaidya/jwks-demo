@@ -50,6 +50,31 @@ Try this: remove the `try/finally` and see that `failing:` is never printed.
 The same idea for setup or cleanup that has to `await`: `__aenter__` / `__aexit__`, or `@asynccontextmanager`.
 FastAPI's `lifespan` is an example: before `yield` = startup, after `yield` = shutdown.
 
+## 5. `ex5_timeout.py`: a timeout that kills slow work
+
+`Timeout(0.5)` is a hand-made `asyncio.timeout(0.5)`:
+
+| Part | Does |
+|---|---|
+| `__aenter__` | starts a timer (`loop.call_later`) that will `cancel()` the current task |
+| timer fires | the body gets `CancelledError` at its current `await`, so it stops |
+| `__aexit__` | stops the timer; if the cancel was ours, raises `TimeoutError` instead |
+
+This is the deliberate version of the "`__exit__` raises a new exception" trap from section 2.
+It only works for async code: a task can be stopped only at an `await`.
+A blocking call (`time.sleep`, heavy CPU work) can't be killed this way.
+In real code, use `asyncio.timeout()`.
+
+## 6. `ex6_cascade.py`: if A times out, kill B
+
+`asyncio.TaskGroup` is an async context manager. When one task in the group fails, its `__aexit__`
+cancels all the other tasks, waits for them, then raises the error inside an `ExceptionGroup`
+(caught with `except*`).
+
+    A start → B start → A killed (timeout 0.3s) → B killed (cascade) → group reports it
+
+If A finishes in time, nothing is killed and B runs to the end.
+
 ## Check yourself
 
 1. In `with open("f") as f:`, what does `f` come from?
