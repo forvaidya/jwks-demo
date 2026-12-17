@@ -19,19 +19,27 @@ async def worker(name: str, seconds: float) -> None:
 
 async def task_a(seconds: float) -> None:
     async with asyncio.timeout(0.3):  # A may take at most 0.3s
-        await worker("A", seconds)
+        await worker("A", seconds) #task awaits only 0.3 seconds ; if seconds > 0.3 it raise time out.
+        # claude: approved, with two refinements. (1) The 0.3s clock starts on line 21 and covers everything
+        # inside this async with (A only; B has no timeout). (2) The worker gets CancelledError; TimeoutError is raised
+        # where the async with on line 21 exits, and goes to whoever awaits task_a.
 
 
 async def run(a_seconds: float) -> None:
     try:
         async with asyncio.TaskGroup() as tg:
-            tg.create_task(task_a(a_seconds))
+            tg.create_task(task_a(a_seconds)) #tasks a lasts max 0.3 sec.
+            # claude: approved. At most ~0.3s (plus a few ms of scheduling); less if the work finishes sooner.
             tg.create_task(worker("B", 1))
         # leaving the block waits for every task in the group
         events.append("group: all done")
     except* TimeoutError:
         # except*: TaskGroup raises an ExceptionGroup, as several tasks could fail at once
         events.append("group: A timed out, so B was killed")
+        #on time out (of task_a async func) only Time out err raised.
+        # claude: partly right. Only TimeoutError is inside, because B's CancelledError is not counted as an
+        # error (the group caused it). But it arrives wrapped in an ExceptionGroup, not as a bare
+        # TimeoutError, so a plain `except TimeoutError:` would NOT catch it. Only except* unwraps it.
 
 
 async def main() -> None:

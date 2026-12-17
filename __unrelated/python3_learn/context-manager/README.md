@@ -75,6 +75,20 @@ cancels all the other tasks, waits for them, then raises the error inside an `Ex
 
 If A finishes in time, nothing is killed and B runs to the end.
 
+`ex7_cascade_cancel.py` does the same without TaskGroup: `except TimeoutError: b.cancel()`, then
+`await` B so it has really stopped. It is easier to read, but one-way only: if B failed first, A would keep running.
+
+## 7. `ex7_exception_group.py`: several errors at once
+
+`Bank.withdraw` runs every check and collects the failures (`BalanceException`, `SignatureException`).
+If any fail, it raises `TxnCancelledException`, a subclass of `ExceptionGroup` holding all the reasons.
+
+| Catch with | Gets |
+|---|---|
+| `except* BalanceException` | only the balance part; several `except*` blocks can all run |
+| `except TxnCancelledException` | the whole group; loop over `.exceptions` |
+| `except*` for some types only | the rest is re-raised automatically, still as a group |
+
 ## Check yourself
 
 1. In `with open("f") as f:`, what does `f` come from?
