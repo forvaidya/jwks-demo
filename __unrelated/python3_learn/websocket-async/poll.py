@@ -1,6 +1,6 @@
 # Client: one receiver per server fills a queue; one poller drains it every 100 ms.
 # Usage: python poll.py        (forever)
-#        python poll.py 5      (run 5s, then check both events arrived)
+#        python poll.py 5      (run 5s, then check both events arrived; use 4+, duck is slow)
 import asyncio
 import json
 import logging
