@@ -45,10 +45,10 @@ Terminal 2 (client):
 ```
 20:05:23,685 cat connected to ws://localhost:14000
 20:05:23,685 duck connected to ws://localhost:14001
-20:05:23,890 poll on_meow #1  (total {'on_meow': 1})
-20:05:24,094 poll on_meow #2  (total {'on_meow': 2})
+20:05:23,890 poll on_meow #1
+20:05:24,094 poll on_meow #2
 ...
-20:05:25,412 poll on_quack #1  (total {'on_meow': 9, 'on_quack': 1})
+20:05:25,412 poll on_quack #1
 ...
 ok: {'on_meow': 29, 'on_quack': 2}         (only with a seconds argument)
 ```

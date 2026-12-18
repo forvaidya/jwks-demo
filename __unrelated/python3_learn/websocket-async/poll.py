@@ -27,7 +27,7 @@ async def receive(name: str, url: str, inbox: asyncio.Queue) -> None:
 def handle(msg: dict) -> None:
     # plain def: the atomic unit, no await inside, nothing can interleave
     counts[msg["event"]] = counts.get(msg["event"], 0) + 1
-    log.info("%s #%d  (total %s)", msg["event"], msg["n"], counts)
+    log.info("%s #%d", msg["event"], msg["n"])  # only the new event; counts kept for the self-check
 
 
 async def poll(inbox: asyncio.Queue) -> None:
