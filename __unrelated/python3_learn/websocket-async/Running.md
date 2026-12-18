@@ -4,8 +4,8 @@ Two providers (WebSocket servers) and one client that receives from both and pol
 
 | Provider | Port | Event | Interval |
 |---|---|---|---|
-| cat | 14000 | `on_meow` | 50–300 ms (fast) |
-| duck | 14001 | `on_quack` | 1000–3000 ms (slow) |
+| cat | 14000 | `on_meow` | 100–600 ms (fast) |
+| duck | 14001 | `on_quack` | 2000–6000 ms (slow) |
 
 ## Start
 
@@ -18,8 +18,8 @@ uv run --no-project --with-requirements ../requirements.txt python servers.py
 # terminal 2: the client, forever (Ctrl-C to stop)
 uv run --no-project --with-requirements ../requirements.txt python poll.py
 
-# terminal 3: a second client for 5 seconds, then self-check
-uv run --no-project --with-requirements ../requirements.txt python poll.py 5
+# terminal 3: a second client for 8 seconds, then self-check
+uv run --no-project --with-requirements ../requirements.txt python poll.py 8
 ```
 
 Terminals 2 and 3 can run at the same time: each client gets its own connection and its own event stream.
@@ -58,8 +58,8 @@ What to notice:
 - Many meows for every quack: the slow duck does not hold up the cat.
 - Log times step in ~100 ms: messages wait in the queue until the poller wakes.
 - Several meows can share one timestamp: they arrived in the same 100 ms and were handled as one batch.
-- With a seconds argument, the client stops itself and asserts `meow > quack > 0`. Use 4 or more: the duck's
-  first quack can take up to 3 s.
+- With a seconds argument, the client stops itself and asserts `meow > quack > 0`. Use 7 or more: the duck's
+  first quack can take up to 6 s.
 
 ## Try this
 

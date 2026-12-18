@@ -12,8 +12,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s
 
 # name: (port, event, min ms, max ms)
 SERVERS = {
-    "cat": (14000, "on_meow", 50, 300),
-    "duck": (14001, "on_quack", 1000, 3000),  # the slow one
+    "cat": (14000, "on_meow", 100, 600),
+    "duck": (14001, "on_quack", 2000, 6000),  # the slow one
 }
 
 
