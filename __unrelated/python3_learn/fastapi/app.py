@@ -2,10 +2,12 @@
 import uvicorn
 from fastapi import FastAPI
 
+from elec_api import router as elec_router
 from parts_api import router as parts_router
 
 app = FastAPI(title="learn-fastapi")
 app.include_router(parts_router)
+app.include_router(elec_router)
 
 
 @app.get("/health")
