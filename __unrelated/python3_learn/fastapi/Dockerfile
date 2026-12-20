@@ -13,5 +13,5 @@ COPY app.py .
 RUN useradd --create-home appuser
 USER appuser
 
-EXPOSE 8000
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+EXPOSE 12000
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "12000", "--workers", "1"]

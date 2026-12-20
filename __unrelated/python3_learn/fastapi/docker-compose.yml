@@ -9,7 +9,7 @@ services:
     image: learn-fastapi:local   # local tag only, never pushed
     pull_policy: build           # always build from context, never pull from a registry
     ports:
-      - "0.0.0.0:${API_PORT:-8000}:8000"   # all interfaces, so the VM IP works from the laptop
+      - "0.0.0.0:${API_PORT:-12000}:12000"   # all interfaces, so the VM IP works from the laptop
     environment:
       REDIS_URL: redis://learn-redis:6380/0
     depends_on:
