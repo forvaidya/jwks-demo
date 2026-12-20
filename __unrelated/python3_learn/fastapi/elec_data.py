@@ -1,4 +1,5 @@
 """Electrical parts data + filter/fetch logic. Seeded into Redis on boot."""
+
 import json
 import os
 

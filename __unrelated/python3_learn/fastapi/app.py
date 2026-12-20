@@ -1,4 +1,5 @@
 """Entry point. Run: python app.py  (docs at http://localhost:12000/docs)"""
+
 from contextlib import asynccontextmanager
 
 import uvicorn

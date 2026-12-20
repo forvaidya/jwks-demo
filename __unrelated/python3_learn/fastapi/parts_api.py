@@ -1,4 +1,5 @@
 """Parts routes: GET /motor-parts[?origin=japan], GET /motor-part/{part_id}."""
+
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query
