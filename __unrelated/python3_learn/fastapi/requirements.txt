@@ -1,3 +1,4 @@
 fastapi>=0.110
 uvicorn[standard]>=0.29
 httpx>=0.27  # needed by fastapi.testclient (python app.py self-test)
+redis>=5

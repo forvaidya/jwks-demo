@@ -1,6 +1,13 @@
-"""Electrical parts data + filter/fetch logic. No FastAPI here."""
+"""Electrical parts data + filter/fetch logic. Seeded into Redis on boot."""
+import json
+import os
 
-# ponytail: in-memory list, swap for a DB when persistence matters
+import redis
+
+r = redis.Redis.from_url(os.environ.get("REDIS_URL", "redis://localhost:6380/0"), decode_responses=True)
+KEY = "elec"  # hash: id -> part json
+
+# seed data, written to Redis by seed(); reads below go to Redis only
 ELEC_PARTS = [
     {"id": 1, "part_no": "WIR-1100", "name": "wire", "origin": "india", "rating": "15A"},
     {"id": 2, "part_no": "BLB-2200", "name": "bulb", "origin": "japan", "rating": "60W"},
@@ -13,18 +20,27 @@ ELEC_PARTS = [
 ]
 
 
+def seed() -> None:
+    # transaction: readers never see a half-written hash
+    r.pipeline().delete(KEY).hset(KEY, mapping={p["id"]: json.dumps(p) for p in ELEC_PARTS}).execute()
+
+
 def filter_elec(origin: str | None = None) -> list[dict]:
+    # ponytail: filters in Python over HVALS, add a per-origin set index if the list grows large
+    parts = sorted((json.loads(v) for v in r.hvals(KEY)), key=lambda p: p["id"])
     if origin is None:
-        return ELEC_PARTS
-    return [p for p in ELEC_PARTS if p["origin"] == origin.lower()]
+        return parts
+    return [p for p in parts if p["origin"] == origin.lower()]
 
 
 def fetch_elec(part_id: int) -> dict | None:
-    return next((p for p in ELEC_PARTS if p["id"] == part_id), None)
+    v = r.hget(KEY, part_id)
+    return json.loads(v) if v else None
 
 
 if __name__ == "__main__":
-    assert len(filter_elec()) == len(ELEC_PARTS)
+    seed()
+    assert filter_elec() == ELEC_PARTS
     assert all(p["origin"] == "japan" for p in filter_elec("Japan"))
     assert len(filter_elec("japan")) + len(filter_elec("india")) == len(ELEC_PARTS)
     assert filter_elec("mars") == []
