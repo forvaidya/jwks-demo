@@ -9,10 +9,10 @@ from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
 from redis.asyncio.client import PubSub
 
 import elec_data
-import parts_data
+import engine_data
 
 r = aioredis.Redis.from_url(os.environ.get("REDIS_URL", "redis://localhost:6380/0"), decode_responses=True)
-CHANNELS = {"motor": parts_data.CHANNEL, "elec": elec_data.CHANNEL}
+CHANNELS = {"motor": engine_data.CHANNEL, "elec": elec_data.CHANNEL}
 
 router = APIRouter(tags=["events"])
 

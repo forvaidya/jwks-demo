@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Body, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 
-from parts_data import add_parts, fetch_part, filter_parts
+from engine_data import add_parts, fetch_part, filter_parts
 
 router = APIRouter(tags=["motor-parts"])
 
