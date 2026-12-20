@@ -2,7 +2,10 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
+from parts_api import router as parts_router
+
 app = FastAPI(title="learn-fastapi")
+app.include_router(parts_router)
 
 
 class Item(BaseModel):
@@ -56,4 +59,8 @@ if __name__ == "__main__":
     assert c.post("/items", json={"name": "bad"}).status_code == 422
     assert c.delete("/items/1").status_code == 204
     assert c.get("/items/1").status_code == 404
+    assert len(c.get("/parts").json()) == 8
+    assert {p["origin"] for p in c.get("/parts?origin=japan").json()} == {"japan"}
+    assert c.get("/parts/3").json()["name"] == "spark-plug"
+    assert c.get("/parts/99").status_code == 404
     print("ok")
