@@ -7,6 +7,8 @@ import redis
 
 r = redis.Redis.from_url(os.environ.get("REDIS_URL", "redis://localhost:6380/0"), decode_responses=True)
 KEY = "elec"  # hash: id -> part json
+LAST_ID = "elec:last_id"  # counter, INCRBY hands out new ids
+CHANNEL = "elec:events"  # pub/sub: one part-added event per new part
 
 # seed data, written to Redis by seed(); reads below go to Redis only
 ELEC_PARTS = [
@@ -23,7 +25,18 @@ ELEC_PARTS = [
 
 def seed() -> None:
     # transaction: readers never see a half-written hash
-    r.pipeline().delete(KEY).hset(KEY, mapping={p["id"]: json.dumps(p) for p in ELEC_PARTS}).execute()
+    pipe = r.pipeline().delete(KEY).hset(KEY, mapping={p["id"]: json.dumps(p) for p in ELEC_PARTS})
+    pipe.set(LAST_ID, max(p["id"] for p in ELEC_PARTS)).execute()
+
+
+def add_parts(new: list[dict]) -> list[dict]:
+    last = r.incrby(LAST_ID, len(new))  # atomic: concurrent adds never share an id
+    parts = [{"id": last - len(new) + i, **p} for i, p in enumerate(new, 1)]
+    pipe = r.pipeline().hset(KEY, mapping={p["id"]: json.dumps(p) for p in parts})
+    for p in parts:
+        pipe.publish(CHANNEL, json.dumps({"event": "part-added", "kind": "elec", "part": p}))
+    pipe.execute()
+    return parts
 
 
 def filter_elec(origin: str | None = None) -> list[dict]:
@@ -47,4 +60,9 @@ if __name__ == "__main__":
     assert filter_elec("mars") == []
     assert fetch_elec(3)["name"] == "transistor"
     assert fetch_elec(99) is None
+    led = {"part_no": "LED-9100", "name": "led", "origin": "india", "rating": "3V"}
+    added = add_parts([led, led])
+    assert [p["id"] for p in added] == [9, 10]
+    assert fetch_elec(9) == added[0]
+    seed()  # leave Redis as boot would
     print("ok")

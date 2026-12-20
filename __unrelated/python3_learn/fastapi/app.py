@@ -8,6 +8,7 @@ from fastapi import FastAPI
 import elec_data
 import parts_data
 from elec_api import router as elec_router
+from events_api import router as events_router
 from parts_api import router as parts_router
 from toggle_middleware import toggle_middleware
 
@@ -24,6 +25,7 @@ app = FastAPI(title="learn-fastapi", lifespan=lifespan)
 app.middleware("http")(toggle_middleware)
 app.include_router(parts_router)
 app.include_router(elec_router)
+app.include_router(events_router)
 
 
 @app.get("/health")

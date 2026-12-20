@@ -1,11 +1,11 @@
-"""Parts routes: GET /motor-parts[?origin=japan], GET /motor-part/{part_id}."""
+"""Parts routes: GET|POST /motor-parts[?origin=japan], GET /motor-part/{part_id}."""
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Path, Query
+from fastapi import APIRouter, Body, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 
-from parts_data import fetch_part, filter_parts
+from parts_data import add_parts, fetch_part, filter_parts
 
 router = APIRouter(tags=["motor-parts"])
 
@@ -18,6 +18,14 @@ class MotorPartsQuery(BaseModel):
     ] = None  # ?origin=mars -> 422
 
 
+class NewMotorPart(BaseModel):
+    model_config = {"extra": "forbid"}  # unknown fields, or a client-sent id -> 422
+    part_no: Annotated[str, Field(pattern=r"^[A-Z]{3}-\d{4}$", description="Part number", examples=["PIN-9010"])]
+    name: Annotated[str, Field(min_length=1, max_length=50, description="Part name", examples=["piston-pin"])]
+    origin: Annotated[Literal["india", "japan"], Field(description="Country of origin", examples=["japan"])]
+    fits: Annotated[int | None, Field(description="Id of the motor part this one fits into", examples=[1])] = None
+
+
 class NoQuery(BaseModel):
     model_config = {"extra": "forbid"}  # single-part route takes no query params
 
@@ -25,6 +33,15 @@ class NoQuery(BaseModel):
 @router.get("/motor-parts")
 def list_parts(q: Annotated[MotorPartsQuery, Query()]):  # /motor-parts or /motor-parts?origin=japan
     return filter_parts(q.origin)
+
+
+@router.post("/motor-parts", status_code=201)
+def add_motor_parts(
+    parts: Annotated[
+        list[NewMotorPart], Body(min_length=1, max_length=100, description="1 to 100 motor parts; ids are generated")
+    ],
+):
+    return add_parts([p.model_dump() for p in parts])
 
 
 @router.get("/motor-part/{part_id}")
