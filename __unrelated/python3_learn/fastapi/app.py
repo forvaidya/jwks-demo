@@ -9,6 +9,7 @@ import elec_data
 import parts_data
 from elec_api import router as elec_router
 from parts_api import router as parts_router
+from toggle_middleware import toggle_middleware
 
 
 @asynccontextmanager
@@ -20,6 +21,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="learn-fastapi", lifespan=lifespan)
+app.middleware("http")(toggle_middleware)
 app.include_router(parts_router)
 app.include_router(elec_router)
 
