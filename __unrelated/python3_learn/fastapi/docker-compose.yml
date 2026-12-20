@@ -1,0 +1,44 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: learn-fastapi:local   # local tag only, never pushed
+    pull_policy: build           # always build from context, never pull from a registry
+    ports:
+      - "0.0.0.0:8000:8000"   # all interfaces, so the VM IP works from the host
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - redis
+    networks:
+      - multipass-docker-nw
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    # no ports: reachable only inside multipass-docker-nw as redis:6379
+    volumes:
+      - redis-data:/data
+    networks:
+      - multipass-docker-nw
+    restart: unless-stopped
+
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    environment:
+      REDIS_HOSTS: local:redis:6379
+    ports:
+      - "0.0.0.0:8081:8081"   # Redis UI at http://<VM IP>:8081
+    depends_on:
+      - redis
+    networks:
+      - multipass-docker-nw
+    restart: unless-stopped
+
+networks:
+  multipass-docker-nw:
+    name: multipass-docker-nw   # fixed name, no project prefix
+
+volumes:
+  redis-data:
