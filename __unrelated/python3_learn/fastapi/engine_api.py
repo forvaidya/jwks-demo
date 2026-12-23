@@ -1,11 +1,21 @@
 """Parts routes: GET|POST /motor-parts[?origin=japan], GET /motor-part/{part_id}."""
 
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Body, HTTPException, Path, Query
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
-from engine_data import add_parts, fetch_part, filter_parts
+from engine_data import ORIGINS, add_parts, fetch_part, filter_parts, is_known_origin
+
+
+def known_origin(origin: str) -> str:
+    if not is_known_origin(origin):
+        raise ValueError(f"unknown origin {origin!r}; allowed values are in Redis set {ORIGINS}")
+    return origin
+
+
+# allowed values live in Redis, so add a country with SADD instead of a code change
+Origin = Annotated[str, AfterValidator(known_origin)]
 
 router = APIRouter(tags=["motor-parts"])
 
@@ -13,8 +23,11 @@ router = APIRouter(tags=["motor-parts"])
 class MotorPartsQuery(BaseModel):
     model_config = {"extra": "forbid"}  # unknown params like ?made_using=cnc -> 422
     origin: Annotated[
-        Literal["india", "japan"] | None,
-        Field(description="Country of origin; omit to list every motor part", examples=["japan"]),
+        Origin | None,
+        Field(
+            description=f"Country of origin, one of Redis set {ORIGINS}; omit to list every motor part",
+            examples=["japan"],
+        ),
     ] = None  # ?origin=mars -> 422
 
 
@@ -22,7 +35,7 @@ class NewMotorPart(BaseModel):
     model_config = {"extra": "forbid"}  # unknown fields, or a client-sent id -> 422
     part_no: Annotated[str, Field(pattern=r"^[A-Z]{3}-\d{4}$", description="Part number", examples=["PIN-9010"])]
     name: Annotated[str, Field(min_length=1, max_length=50, description="Part name", examples=["piston-pin"])]
-    origin: Annotated[Literal["india", "japan"], Field(description="Country of origin", examples=["japan"])]
+    origin: Annotated[Origin, Field(description=f"Country of origin, one of Redis set {ORIGINS}", examples=["japan"])]
     fits: Annotated[int | None, Field(description="Id of the motor part this one fits into", examples=[1])] = None
 
 

@@ -9,6 +9,7 @@ r = redis.Redis.from_url(os.environ.get("REDIS_URL", "redis://localhost:6380/0")
 KEY = "elec"  # hash: id -> part json
 LAST_ID = "elec:last_id"  # counter, INCRBY hands out new ids
 CHANNEL = "elec:events"  # pub/sub: one part-added event per new part
+ORIGINS = "elec:origins"  # set of allowed origins; external tools (ERP/CMS) SADD approved ones
 
 # seed data, written to Redis by seed(); reads below go to Redis only
 ELEC_PARTS = [
@@ -26,7 +27,13 @@ ELEC_PARTS = [
 def seed() -> None:
     # transaction: readers never see a half-written hash
     pipe = r.pipeline().delete(KEY).hset(KEY, mapping={p["id"]: json.dumps(p) for p in ELEC_PARTS})
-    pipe.set(LAST_ID, max(p["id"] for p in ELEC_PARTS)).execute()
+    pipe.set(LAST_ID, max(p["id"] for p in ELEC_PARTS))
+    pipe.sadd(ORIGINS, *{p["origin"] for p in ELEC_PARTS})  # add only, never wipe externally approved origins
+    pipe.execute()
+
+
+def is_known_origin(origin: str) -> bool:
+    return bool(r.sismember(ORIGINS, origin))  # read per request, so SADD/SREM apply instantly
 
 
 def add_parts(new: list[dict]) -> list[dict]:
@@ -65,4 +72,5 @@ if __name__ == "__main__":
     assert [p["id"] for p in added] == [9, 10]
     assert fetch_elec(9) == added[0]
     seed()  # leave Redis as boot would
+    assert is_known_origin("japan") and not is_known_origin("mars")
     print("ok")
