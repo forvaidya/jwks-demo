@@ -138,6 +138,64 @@ $ curl 'localhost:12000/elec-parts?origin=china'
 [{"id":9,"part_no":"FRT-9300","name":"femto-router","origin":"china","rating":"12V","make":"huawei"}]
 ```
 
+### Query outputs
+
+All electrical parts, no filter:
+
+```console
+$ curl localhost:12000/elec-parts
+```
+
+```json
+[
+  {"id": 1, "part_no": "WIR-1100", "name": "wire",         "origin": "india", "rating": "15A"},
+  {"id": 2, "part_no": "BLB-2200", "name": "bulb",         "origin": "japan", "rating": "60W"},
+  {"id": 3, "part_no": "TRN-3300", "name": "transistor",   "origin": "japan", "rating": "40V"},
+  {"id": 4, "part_no": "RES-4400", "name": "resistor",     "origin": "india", "rating": "10kOhm"},
+  {"id": 5, "part_no": "CAP-5500", "name": "capacitor",    "origin": "japan", "rating": "100uF"},
+  {"id": 6, "part_no": "DIO-6600", "name": "diode",        "origin": "india", "rating": "1A"},
+  {"id": 7, "part_no": "FUS-7700", "name": "fuse",         "origin": "india", "rating": "5A"},
+  {"id": 8, "part_no": "RLY-8800", "name": "relay",        "origin": "japan", "rating": "12V"},
+  {"id": 9, "part_no": "FRT-9300", "name": "femto-router", "origin": "china", "rating": "12V", "make": "huawei"}
+]
+```
+
+Filter by a pushed origin:
+
+```console
+$ curl 'localhost:12000/elec-parts?origin=china'
+```
+
+```json
+[
+  {"id": 9, "part_no": "FRT-9300", "name": "femto-router", "origin": "china", "rating": "12V", "make": "huawei"}
+]
+```
+
+Origin not in the Redis set:
+
+```console
+$ curl 'localhost:12000/elec-parts?origin=mars'
+HTTP 422
+```
+
+```json
+{
+  "detail": [
+    {
+      "type": "value_error",
+      "loc": ["query", "origin"],
+      "msg": "Value error, unknown origin 'mars'; allowed values are in Redis set elec:origins",
+      "input": "mars",
+      "ctx": {"error": {}}
+    }
+  ]
+}
+```
+
+`mars` is rejected because it isn't in `elec:origins`, and the request never reaches the filter code.
+After `SADD elec:origins mars`, the same request returns 200 with `[]`.
+
 `git grep -i china` in this folder finds only this document. The code itself knows nothing about china.
 
 ## Try it yourself
