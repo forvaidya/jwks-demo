@@ -7,6 +7,44 @@
 restart. The goal: **allowed values come from Redis**, so an outside system (an ERP or
 CMS) can approve a country while the app runs, and `china` never appears in the code.
 
+## Manual actions (runbook)
+
+These are the steps done by hand, outside the code, to simulate an ERP approving `china` and then using it.
+`redis-cli` runs inside the Redis container. If it is installed on the host, `redis-cli -p 6380 ...` works the same.
+
+```console
+# 1. Restart the stack: API reseeds parts and adds india/japan to the origin sets
+cd __unrelated/python3_learn/fastapi
+docker compose restart          # or: docker compose up -d --build  after code changes
+
+# 2. See which origins are allowed
+docker exec learn-redis redis-cli -p 6380 SMEMBERS elec:origins
+docker exec learn-redis redis-cli -p 6380 SMEMBERS parts:origins
+
+# 3. "ERP push": approve china for electrical parts (no code change, no restart)
+docker exec learn-redis redis-cli -p 6380 SADD elec:origins china
+
+# 4. Add a china part
+curl -X POST localhost:12000/elec-parts -H 'content-type: application/json' \
+  -d '[{"part_no":"FRT-9300","name":"femto-router","origin":"china","rating":"12V","make":"huawei"}]'
+
+# 5. Query: all electrical parts, then only china
+curl localhost:12000/elec-parts
+curl 'localhost:12000/elec-parts?origin=china'
+
+# 6. Check the docs dropdown: reload, then GET /elec-parts → Try it out → origin
+open http://localhost:12000/docs
+
+# 7. "ERP revoke": china rejected immediately (422), dropdown drops it on reload
+docker exec learn-redis redis-cli -p 6380 SREM elec:origins china
+curl 'localhost:12000/elec-parts?origin=china'
+```
+
+Remember:
+
+- **Steps 3 and 7 survive a restart.** Only `india` and `japan` are re-added at boot.
+- **Parts added in step 4 do not survive a restart.** Boot rewrites the parts data, so after a restart, repeat step 4.
+
 ## Options considered
 
 | Option | How a country is added | Restart? | `/docs` dropdown |
