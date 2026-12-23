@@ -37,6 +37,7 @@ class NewElecPart(BaseModel):
     name: Annotated[str, Field(min_length=1, max_length=50, description="Part name", examples=["led"])]
     origin: Annotated[Origin, Field(description=f"Country of origin, one of Redis set {ORIGINS}", examples=["japan"])]
     rating: Annotated[str, Field(min_length=1, max_length=20, description="Electrical rating", examples=["3V"])]
+    make: Annotated[str | None, Field(max_length=50, description="Manufacturer", examples=["huawei"])] = None
 
 
 class NoQuery(BaseModel):
