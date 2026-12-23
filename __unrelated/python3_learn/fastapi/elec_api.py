@@ -15,7 +15,7 @@ def known_origin(origin: str) -> str:
 
 
 # allowed values live in Redis, so add a country with SADD instead of a code change
-Origin = Annotated[str, AfterValidator(known_origin)]
+Origin = Annotated[str, AfterValidator(known_origin), Field(json_schema_extra={"x-origins-set": ORIGINS})]
 
 router = APIRouter(tags=["elec-parts"])
 

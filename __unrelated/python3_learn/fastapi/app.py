@@ -1,5 +1,6 @@
 """Entry point. Run: python app.py  (docs at http://localhost:12000/docs)"""
 
+import copy
 from contextlib import asynccontextmanager
 
 import uvicorn
@@ -26,6 +27,37 @@ app.middleware("http")(toggle_middleware)
 app.include_router(engine_router)
 app.include_router(elec_router)
 app.include_router(events_router)
+
+
+def fill_origin_enums(node) -> None:
+    # fields tagged x-origins-set get "enum" from that Redis set, so Swagger shows a dropdown
+    if isinstance(node, list):
+        for v in node:
+            fill_origin_enums(v)
+        return
+    if not isinstance(node, dict):
+        return
+    branches = node.get("anyOf", [])
+    if len(branches) == 2 and {"type": "null"} in branches:
+        # optional field: Swagger only draws a dropdown for a plain string enum, not anyOf[string, null]
+        tagged = next((b for b in branches if "x-origins-set" in b), None)
+        if tagged:
+            node.pop("anyOf")
+            node.update(tagged)
+    if key := node.get("x-origins-set"):
+        node["enum"] = sorted(engine_data.r.smembers(key))  # any sync client works, both share one Redis
+    for v in node.values():
+        fill_origin_enums(v)
+
+
+def openapi_with_live_origins() -> dict:
+    # FastAPI caches the base schema; copy it per /openapi.json request so a /docs reload shows SADD/SREM changes
+    schema = copy.deepcopy(FastAPI.openapi(app))
+    fill_origin_enums(schema)
+    return schema
+
+
+app.openapi = openapi_with_live_origins
 
 
 @app.get("/health")
