@@ -65,16 +65,25 @@ For a plain restart with no code change, use `docker compose restart`.
 
 Run each in its own terminal, from this folder, with the venv active:
 
-```bash
-python talker_tui.py alice
-python talker_tui.py bob
+```console
+$ python talker_tui.py
+who? mahesh
 ```
 
-- Type a line and press Enter. It appears on **both** screens, and your own lines are **bold**.
-- Esc or `/quit` leaves.
-- Open a third terminal with `python talker_tui.py carol`. Carol first sees the earlier messages (history), then live ones.
+```console
+$ python talker_tui.py
+who? bob
+```
 
-To connect to another host: `python talker_tui.py alice ws://HOST:12000`.
+- The TUI asks **`who?`**. Your answer tags every message you send, for example `01:03:43 mahesh: welcome`.
+- To skip the question, pass the name: `python talker_tui.py mahesh`.
+- Names follow the server's rule: 1 to 20 letters, digits, `_` or `-`. Anything else asks again.
+- **A name is a tag, not an identity, like unix `wall`.** Start `mahesh` in two windows and both are the same `mahesh`. Nothing checks who is online, and each window's lines are tagged `mahesh` and shown bold in both.
+- Type a line and press Enter. It appears on **every** screen.
+- Esc or `/quit` leaves.
+- Open another terminal and answer `who? carol`. Carol first sees the earlier messages (history), then live ones.
+
+To connect to another host: `python talker_tui.py mahesh ws://HOST:12000`.
 
 ### 2. Raw clients (see the actual frames)
 
@@ -148,7 +157,7 @@ If you `await` one, you're stuck in it and the other never runs. So one runs as 
 task:
 
 ```python
-task = asyncio.create_task(forward())   # starts now; NOT awaited
+task = asyncio.create_task(forward())  # starts now; NOT awaited
 try:
     while True:
         text = await ws.receive_text()  # meanwhile, read this client
@@ -156,7 +165,7 @@ try:
 except WebSocketDisconnect:
     pass
 finally:
-    task.cancel()                       # client left -> stop forwarding
+    task.cancel()  # client left -> stop forwarding
 ```
 
 Compare `/ws/parts` (`events_api.py`): that one is **server → client only**. Its read loop
@@ -189,9 +198,9 @@ async def subscription():
     pubsub = r.pubsub()
     await pubsub.subscribe(CHANNEL)
     try:
-        yield pubsub          # the whole WebSocket session runs here
+        yield pubsub  # the whole WebSocket session runs here
     finally:
-        await pubsub.aclose() # always runs after disconnect
+        await pubsub.aclose()  # always runs after disconnect
 ```
 
 FastAPI runs the code before `yield` before the handler starts and the `finally` after it

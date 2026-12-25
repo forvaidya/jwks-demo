@@ -1,4 +1,5 @@
-"""Terminal chat client for /ws/talker. Run: python talker_tui.py alice [ws://localhost:12000]
+"""Terminal chat client for /ws/talker. Run: python talker_tui.py   (asks who?)
+or skip the question: python talker_tui.py mahesh [ws://localhost:12000]
 
 Type and press Enter to send. Esc or /quit to leave. Everyone connected sees every message.
 """
@@ -6,12 +7,15 @@ Type and press Enter to send. Esc or /quit to leave. Everyone connected sees eve
 import curses
 import json
 import queue
+import re
 import sys
 import textwrap
 import threading
 from urllib.parse import quote
 
 from websockets.sync.client import connect
+
+NAME_RE = re.compile(r"^[\w-]{1,20}$")  # same rule the server enforces on ?name=
 
 
 def receive(ws, inbox: queue.Queue) -> None:
@@ -67,10 +71,22 @@ def chat(stdscr, ws, me: str) -> None:
             buf += key
 
 
+def ask_name() -> str:
+    # a name is only a tag on each message (like unix wall): the same name may chat from many windows
+    while True:
+        try:
+            me = input("who? ").strip()
+        except EOFError:
+            sys.exit()
+        if NAME_RE.match(me):
+            return me
+        print("name: 1-20 letters, digits, _ or -")
+
+
 def main() -> None:
-    if len(sys.argv) < 2:
-        sys.exit("usage: python talker_tui.py NAME [ws://localhost:12000]")
-    me = sys.argv[1]
+    me = sys.argv[1] if len(sys.argv) > 1 else ask_name()
+    if not NAME_RE.match(me):
+        sys.exit("name: 1-20 letters, digits, _ or -")
     base = sys.argv[2] if len(sys.argv) > 2 else "ws://localhost:12000"
     with connect(f"{base}/ws/talker?name={quote(me)}") as ws:
         curses.wrapper(chat, ws, me)
