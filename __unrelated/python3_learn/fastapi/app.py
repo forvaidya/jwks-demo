@@ -11,6 +11,7 @@ import engine_data
 from elec_api import router as elec_router
 from engine_api import router as engine_router
 from events_api import router as events_router
+from talker_api import router as talker_router
 from toggle_middleware import toggle_middleware
 
 
@@ -27,6 +28,7 @@ app.middleware("http")(toggle_middleware)
 app.include_router(engine_router)
 app.include_router(elec_router)
 app.include_router(events_router)
+app.include_router(talker_router)
 
 
 def fill_origin_enums(node) -> None:
